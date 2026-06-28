@@ -52,7 +52,10 @@
   /* Job cards */
   .job-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:1.1rem 1.25rem;margin-bottom:10px;transition:border-color 0.15s,box-shadow 0.15s}
   .job-card:hover{border-color:var(--accent);box-shadow:0 2px 8px rgba(37,99,235,0.08)}
-  .job-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+  .job-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+  .job-top-left{display:flex;align-items:flex-start;gap:12px;flex:1;min-width:0}
+  .company-logo{width:44px;height:44px;border-radius:8px;border:1px solid var(--border);object-fit:contain;background:#fff;padding:4px;flex-shrink:0}
+  .company-logo-fallback{width:44px;height:44px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:var(--text2);flex-shrink:0}
   .job-title{font-size:16px;font-weight:600;color:var(--text);margin-bottom:3px}
   .job-company{font-size:13px;color:var(--text2)}
   .job-tags{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0}
@@ -318,6 +321,7 @@ async function doSearch(page) {
     document.getElementById('results-count').textContent =
       totalCount.toLocaleString() + ' jobs found' + (loc ? ' in ' + loc : '');
     area.innerHTML = data.results.map(j => jobCardHTML(j)).join('');
+    loadLogos(data.results);
     renderPagination(totalCount, page);
   } catch(e) {
     area.innerHTML = '';
@@ -338,9 +342,12 @@ function jobCardHTML(j) {
   const co    = (j.company  && j.company.display_name)  ? j.company.display_name  : '';
   return `<div class="job-card">
     <div class="job-top">
-      <div>
-        <div class="job-title">${esc(j.title)}</div>
-        <div class="job-company">${esc(co)}${loc ? ' &middot; ' + esc(loc) : ''}</div>
+      <div class="job-top-left">
+        <div id="logo-${esc(String(j.id))}" class="company-logo-fallback">${esc(co).charAt(0).toUpperCase()}</div>
+        <div style="flex:1;min-width:0">
+          <div class="job-title">${esc(j.title)}</div>
+          <div class="job-company">${esc(co)}${loc ? ' &middot; ' + esc(loc) : ''}</div>
+        </div>
       </div>
     </div>
     <div class="job-tags">
@@ -402,7 +409,32 @@ function renderPagination(total, cur) {
   document.getElementById('pagination').innerHTML = html;
 }
 
-// ── Accounts ─────────────────────────────────────────────
+function loadLogos(jobs) {
+  jobs.forEach(j => {
+    const co = (j.company && j.company.display_name) || '';
+    if (!co) return;
+    const id = String(j.id);
+    const el = document.getElementById('logo-' + esc(id));
+    if (!el) return;
+    const domain = companyToDomain(co);
+    const img = new Image();
+    img.onload = () => {
+      el.outerHTML = `<img class="company-logo" src="https://logo.clearbit.com/${domain}" alt="${esc(co)} logo"/>`;
+    };
+    img.onerror = () => {};
+    img.src = `https://logo.clearbit.com/${domain}`;
+  });
+}
+
+function companyToDomain(name) {
+  return name.toLowerCase()
+    .replace(/[^a-z0-9 ]/g, '')
+    .replace(/\s+(inc|llc|ltd|corp|co|group|solutions|services|technologies|technology|consulting|international|global|systems|associates|partners)$/g, '')
+    .trim()
+    .replace(/\s+/g, '') + '.com';
+}
+
+
 function renderPlatforms() {
   document.getElementById('platform-grid').innerHTML =
     Object.entries(platforms).map(([k, p]) => `
